@@ -1,0 +1,6 @@
+#!/bin/sh
+# Works right away, without a restart. Never a reason to fail the installation.
+modprobe uinput 2>/dev/null || true
+udevadm control --reload 2>/dev/null || true
+udevadm trigger --action=add /sys/devices/virtual/misc/uinput 2>/dev/null || true
+exit 0

@@ -82,12 +82,22 @@ pub struct Welcome {
     pub apps: Vec<String>,
 }
 
+/// AES-128 key that stays out of logs.
+#[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Key(pub [u8; 16]);
+
+impl std::fmt::Debug for Key {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Key(…)")
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Started {
     pub session: u32,
-    /// AES-128 keys for UDP, one per direction, new for every session.
-    pub key_to_host: [u8; 16],
-    pub key_to_client: [u8; 16],
+    /// For UDP, one per direction, new for every session.
+    pub key_to_host: Key,
+    pub key_to_client: Key,
     pub width: u32,
     pub height: u32,
     pub fps: u32,

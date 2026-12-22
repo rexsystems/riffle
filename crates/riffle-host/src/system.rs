@@ -37,6 +37,8 @@ pub fn macs() -> Vec<[u8; 6]> {
             all.push(m);
         }
     }
+    all.sort();
+    all.dedup();
     all.truncate(4);
     all
 }
@@ -51,6 +53,8 @@ pub fn macs() -> Vec<[u8; 6]> {
         .filter(|l| l.contains(r"\Device\"))
         .filter_map(|l| riffle_proto::wol::parse_mac(l.split(',').next()?.trim_matches('"')))
         .collect();
+    all.sort();
+    all.dedup();
     all.truncate(4);
     all
 }

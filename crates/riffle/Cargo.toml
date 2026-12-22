@@ -35,3 +35,31 @@ x11rb = { version = "0.13", features = ["xinput"] }
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = ["Win32_System_Console"] }
+
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"
+
+[package.metadata.deb]
+maintainer = "RexSystems <145327583+alexutzerion5@users.noreply.github.com>"
+extended-description = "Riffle shows the screen of your gaming PC on any other computer in the house, with sound, mouse, keyboard and controllers, fast enough to play."
+section = "games"
+depends = "$auto"
+maintainer-scripts = "../../packaging/linux"
+assets = [
+    ["target/release/riffle", "usr/bin/", "755"],
+    ["../../packaging/linux/riffle.desktop", "usr/share/applications/", "644"],
+    ["../../assets/riffle.png", "usr/share/icons/hicolor/256x256/apps/riffle.png", "644"],
+    ["../../packaging/linux/60-riffle.rules", "usr/lib/udev/rules.d/", "644"],
+    ["../../packaging/linux/riffle-modules.conf", "usr/lib/modules-load.d/riffle.conf", "644"],
+]
+
+[package.metadata.generate-rpm]
+summary = "Low-latency game streaming for your LAN"
+post_install_script = "packaging/linux/postinst"
+assets = [
+    { source = "target/release/riffle", dest = "/usr/bin/riffle", mode = "755" },
+    { source = "packaging/linux/riffle.desktop", dest = "/usr/share/applications/riffle.desktop", mode = "644" },
+    { source = "assets/riffle.png", dest = "/usr/share/icons/hicolor/256x256/apps/riffle.png", mode = "644" },
+    { source = "packaging/linux/60-riffle.rules", dest = "/usr/lib/udev/rules.d/60-riffle.rules", mode = "644" },
+    { source = "packaging/linux/riffle-modules.conf", dest = "/usr/lib/modules-load.d/riffle.conf", mode = "644" },
+]

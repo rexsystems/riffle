@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Riffle
+GenericName=Game Streaming
+Comment=Play the games of another computer on your network
+Exec=riffle
+Icon=riffle
+Terminal=false
+Categories=Game;Network;RemoteAccess;
+Keywords=stream;remote;moonlight;sunshine;games;
+StartupWMClass=riffle

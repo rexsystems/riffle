@@ -71,10 +71,22 @@ jobs:
         env:
           TEMP: ${{ runner.temp }}
           TMP: ${{ runner.temp }}
+      - name: Open the app
+        run: |
+          cargo build --locked --features riffle/static
+          $app = Start-Process target\debug\riffle.exe -PassThru -ArgumentList "page","settings"
+          Start-Sleep 12
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $shot = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          [System.Drawing.Graphics]::FromImage($shot).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          $shot.Save("$env:RUNNER_TEMP\riffle-screen-app.png")
+          if ($app.HasExited) { throw "The app closed by itself with code $($app.ExitCode)" }
+          Stop-Process $app
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: windows-screen
-          path: ${{ runner.temp }}\riffle-screen-*.ppm
+          path: ${{ runner.temp }}\riffle-screen-*
           if-no-files-found: ignore
       - run: cargo clippy --workspace --all-targets --locked --features riffle-media/static -- -D warnings

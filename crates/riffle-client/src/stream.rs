@@ -131,8 +131,8 @@ impl Stream {
         let (events_tx, events) = mpsc::channel();
         let shared = Arc::new(Shared {
             udp,
-            opener: Mutex::new(Opener::new(&info.key_to_client, info.session)),
-            sealer: Mutex::new(Sealer::new(&info.key_to_host, info.session)),
+            opener: Mutex::new(Opener::new(&info.key_to_client.0, info.session)),
+            sealer: Mutex::new(Sealer::new(&info.key_to_host.0, info.session)),
             input: Mutex::default(),
             frames: Mutex::new(Reassembler::new()),
             to_decode,

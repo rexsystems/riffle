@@ -6,7 +6,7 @@ use anyhow::Result;
 use riffle_media::{Pipeline, audio, capture};
 use riffle_proto::{
     input::InputReceiver,
-    msg::{ErrorCode, HostMsg, Started, StreamRequest},
+    msg::{ErrorCode, HostMsg, Key, Started, StreamRequest},
     packet::{Audio, Down, Kind, MAX_DATAGRAM, Opener, Sealer, Up},
     secure::Sender,
     video::Packetizer,
@@ -114,8 +114,8 @@ impl Session {
         let (width, height) = pipeline.size();
         let started = Started {
             session: rand::random(),
-            key_to_host: rand::random(),
-            key_to_client: rand::random(),
+            key_to_host: Key(rand::random()),
+            key_to_client: Key(rand::random()),
             width,
             height,
             fps: s.request.fps,
@@ -133,8 +133,8 @@ impl Session {
             client: s.client,
             since: Instant::now(),
             udp: s.udp,
-            opener: Mutex::new(Opener::new(&started.key_to_host, started.session)),
-            sealer: Mutex::new(Sealer::new(&started.key_to_client, started.session)),
+            opener: Mutex::new(Opener::new(&started.key_to_host.0, started.session)),
+            sealer: Mutex::new(Sealer::new(&started.key_to_client.0, started.session)),
             peer: Mutex::new(Peer { addr: None, heard: Instant::now() }),
             input: Mutex::new((InputReceiver::default(), injector)),
             control: Mutex::new(Control::new(s.request.bitrate_kbps)),
