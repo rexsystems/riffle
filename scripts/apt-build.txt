@@ -1,0 +1,13 @@
+clang
+libasound2-dev
+libavcodec-dev
+libavdevice-dev
+libavfilter-dev
+libavformat-dev
+libavutil-dev
+libpipewire-0.3-dev
+libpulse-dev
+libswresample-dev
+libswscale-dev
+libudev-dev
+pkg-config

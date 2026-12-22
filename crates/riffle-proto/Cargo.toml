@@ -1,0 +1,21 @@
+[package]
+name = "riffle-proto"
+description = "Riffle's wire protocol: pairing, encryption, discovery and loss recovery"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+if-addrs.workspace = true
+log.workspace = true
+postcard.workspace = true
+rand.workspace = true
+reed-solomon-simd = "3.1"
+ring.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+snow = "0.10"
+spake2 = "0.4"

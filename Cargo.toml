@@ -1,0 +1,35 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.92"
+license = "AGPL-3.0-or-later"
+repository = "https://github.com/rexsystems/riffle"
+authors = ["RexSystems"]
+
+[workspace.dependencies]
+riffle-proto = { path = "crates/riffle-proto" }
+riffle-media = { path = "crates/riffle-media" }
+riffle-host = { path = "crates/riffle-host" }
+riffle-client = { path = "crates/riffle-client" }
+socket2 = "0.6"
+anyhow = "1"
+log = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+postcard = { version = "1.1", default-features = false, features = ["use-std"] }
+rand = "0.9"
+ring = "0.17"
+if-addrs = "0.13"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+
+# The codecs and the crypto are the hot path, also while developing.
+[profile.dev.package."*"]
+opt-level = 2

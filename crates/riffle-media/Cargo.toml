@@ -1,0 +1,34 @@
+[package]
+name = "riffle-media"
+description = "Screen and sound capture, encoding and decoding for Riffle, on top of FFmpeg"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+# Link FFmpeg into the binary. Used for releases.
+static = ["ffmpeg-sys-next/static"]
+
+[dependencies]
+anyhow.workspace = true
+ffmpeg-sys-next = { version = "9", default-features = false, features = ["avcodec", "avdevice", "avfilter", "avformat", "swresample", "swscale"] }
+log.workspace = true
+riffle-proto.workspace = true
+serde.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+cpal = "0.18"
+windows = { version = "0.62", features = ["Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common", "Win32_Foundation", "Win32_Graphics_Gdi"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+ashpd = { version = "0.14", default-features = false, features = ["async-io", "screencast"] }
+libpulse-binding = "2"
+libpulse-simple-binding = "2"
+pipewire = "0.10"
+pollster = "0.4"
+x11rb = { version = "0.13", features = ["randr"] }
+
+[dev-dependencies]
+rand.workspace = true
