@@ -22,6 +22,10 @@ pub fn open(display: u32) -> Box<dyn Backend> {
     Box::new(SendInputs { vigem, pads: HashMap::new(), screens: geometry(display) })
 }
 
+pub fn missing() -> Option<crate::local::Missing> {
+    Client::connect().is_err().then_some(crate::local::Missing::ControllerDriver)
+}
+
 struct SendInputs {
     vigem: bool,
     /// `None` after a failure, with the time of the last try.

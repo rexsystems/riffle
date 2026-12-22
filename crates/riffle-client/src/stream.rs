@@ -108,7 +108,7 @@ struct Shared {
 pub struct Stream {
     pub info: Started,
     shared: Arc<Shared>,
-    events: mpsc::Receiver<Event>,
+    events: Mutex<mpsc::Receiver<Event>>,
     tcp: Mutex<Sender>,
 }
 
@@ -154,7 +154,7 @@ impl Stream {
         run("decode", Box::new(move |s| s.decode(decoder, &decode_rx)))?;
         run("tick", Box::new(Shared::tick))?;
         run("control", Box::new(move |s| s.control(rx)))?;
-        Ok(Self { info, shared, events, tcp: Mutex::new(tx) })
+        Ok(Self { info, shared, events: Mutex::new(events), tcp: Mutex::new(tx) })
     }
 
     /// Newest picture nobody has taken yet.
@@ -162,8 +162,9 @@ impl Stream {
         lock(&self.shared.picture).take()
     }
 
+    /// Next thing that happened, if any.
     pub fn event(&self) -> Option<Event> {
-        self.events.try_recv().ok()
+        lock(&self.events).try_recv().ok()
     }
 
     pub fn stats(&self) -> Stats {

@@ -8,7 +8,6 @@ edition = "2024"
 rust-version = "1.92"
 license = "AGPL-3.0-or-later"
 repository = "https://github.com/rexsystems/riffle"
-authors = ["RexSystems"]
 
 [workspace.dependencies]
 riffle-proto = { path = "crates/riffle-proto" }

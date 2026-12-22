@@ -29,6 +29,11 @@ pub fn open(display: u32) -> Box<dyn Backend> {
     }
 }
 
+pub fn missing() -> Option<crate::local::Missing> {
+    let ok = std::fs::OpenOptions::new().write(true).open("/dev/uinput").is_ok();
+    (!ok).then_some(crate::local::Missing::Uinput)
+}
+
 struct Uinput {
     keyboard: VirtualDevice,
     mouse: VirtualDevice,

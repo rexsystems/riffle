@@ -7,9 +7,7 @@ use std::{
 
 fn magic_packet(mac: [u8; 6]) -> [u8; 102] {
     let mut p = [0xFF; 102];
-    for chunk in p[6..].chunks_exact_mut(6) {
-        chunk.copy_from_slice(&mac);
-    }
+    p[6..].as_chunks_mut::<6>().0.fill(mac);
     p
 }
 

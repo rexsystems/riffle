@@ -99,6 +99,11 @@ impl Drop for Injector {
     }
 }
 
+/// What the user has to do before all input works.
+pub fn missing() -> Option<crate::local::Missing> {
+    imp::missing()
+}
+
 /// Rectangle around all screens, and the streamed one inside it.
 fn geometry(display: u32) -> Option<(Display, Display)> {
     let all = riffle_media::displays::list();

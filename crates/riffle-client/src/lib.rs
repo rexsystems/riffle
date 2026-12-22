@@ -80,7 +80,7 @@ impl Connection {
     }
 
     /// Starts streaming. `wake` is called from another thread whenever
-    /// [`Stream::take_picture`] or [`Stream::events`] have something new.
+    /// [`Stream::take_picture`] or [`Stream::event`] have something new.
     pub fn stream(mut self, mut request: StreamRequest, hardware: bool, wake: impl Fn() + Send + Sync + 'static) -> Result<Stream> {
         request.shard_size = shard_size(self.addr.ip());
         self.tx.send(&ClientMsg::Start(request))?;

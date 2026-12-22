@@ -167,7 +167,7 @@ pub fn record_speakers(mut sink: impl FnMut(&[f32]) -> bool + Send + 'static) ->
     let mut bytes = [0u8; BYTES];
     loop {
         pulse.read(&mut bytes).map_err(|e| anyhow!("recording stopped: {e}"))?;
-        let samples: Vec<f32> = bytes.chunks_exact(4).map(|b| f32::from_ne_bytes([b[0], b[1], b[2], b[3]])).collect();
+        let samples: Vec<f32> = bytes.as_chunks::<4>().0.iter().map(|b| f32::from_ne_bytes(*b)).collect();
         if !sink(&samples) {
             return Ok(());
         }

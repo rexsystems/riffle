@@ -12,7 +12,7 @@ use riffle_media::capture;
 use riffle_proto::{
     discovery::{self, Beacon},
     identity::{Identity, PublicKey},
-    msg::{ClientMsg, ErrorCode, HostMsg, InputSupport, Welcome},
+    msg::{ClientMsg, ErrorCode, HostMsg, Welcome},
     packet::{MAX_DATAGRAM, PACKET_MAGIC},
     secure::{self, Card, Purpose, Receiver, Sender},
 };
@@ -411,7 +411,7 @@ impl Shared {
                 kbps: s.kbps.load(SeqCst),
                 seconds: s.since.elapsed().as_secs(),
             }),
-            input: session.map_or(InputSupport::default(), |s| s.input_support()),
+            missing: crate::inject::missing(),
             problems,
         }
     }

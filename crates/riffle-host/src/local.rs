@@ -4,7 +4,7 @@
 
 use crate::config::{Settings, dir};
 use anyhow::{Context, Result, bail};
-use riffle_proto::{identity::write_private, msg::InputSupport};
+use riffle_proto::identity::write_private;
 use serde::{Deserialize, Serialize};
 use std::{
     io::{BufRead, BufReader, Read, Write},
@@ -44,6 +44,15 @@ pub struct Streaming {
     pub seconds: u64,
 }
 
+/// What is missing before clients can use everything they have.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Missing {
+    /// Linux: no permission to create virtual input devices.
+    Uinput,
+    /// Windows: the virtual controller driver isn't installed.
+    ControllerDriver,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Status {
     pub version: String,
@@ -52,7 +61,7 @@ pub struct Status {
     pub code: Option<String>,
     pub paired: Vec<Device>,
     pub streaming: Option<Streaming>,
-    pub input: InputSupport,
+    pub missing: Option<Missing>,
     /// Things the user should fix, in plain words.
     pub problems: Vec<String>,
 }

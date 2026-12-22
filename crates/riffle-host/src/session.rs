@@ -6,7 +6,7 @@ use anyhow::Result;
 use riffle_media::{Pipeline, audio, capture};
 use riffle_proto::{
     input::InputReceiver,
-    msg::{ErrorCode, HostMsg, InputSupport, Started, StreamRequest},
+    msg::{ErrorCode, HostMsg, Started, StreamRequest},
     packet::{Audio, Down, Kind, MAX_DATAGRAM, Opener, Sealer, Up},
     secure::Sender,
     video::Packetizer,
@@ -156,10 +156,6 @@ impl Session {
             thread::Builder::new().name("audio".into()).spawn(move || a.audio())?;
         }
         Ok(me)
-    }
-
-    pub fn input_support(&self) -> InputSupport {
-        self.started.input
     }
 
     pub fn is_over(&self) -> bool {
