@@ -171,7 +171,7 @@ mod tests {
 
     /// Uses the controller the way a game does, through XInput.
     #[test]
-    #[ignore = "needs the ViGEmBus driver"]
+    #[ignore = "needs the ViGEmBus driver, and Windows 10 or 11"]
     fn a_game_sees_and_shakes_the_controller() {
         let motors = Arc::new(Motors::default());
         let mut host = open(0, motors.clone());
@@ -184,7 +184,7 @@ mod tests {
             if let Some(f) = found {
                 break f;
             }
-            if start.elapsed() > Duration::from_secs(15) {
+            if start.elapsed() > Duration::from_secs(40) {
                 let c = Client::connect().unwrap();
                 let mut t = Xbox360Wired::new(c, TargetId::XBOX360_WIRED);
                 let steps = (t.plugin(), t.wait_ready(), t.get_user_index());

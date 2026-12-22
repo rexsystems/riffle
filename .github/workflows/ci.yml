@@ -82,13 +82,15 @@ jobs:
           TMP: ${{ runner.temp }}
       - name: Press Alt+Tab and the Windows key
         run: cargo test --locked -p riffle --bin riffle --features static takes_the_right_keys -- --ignored --nocapture
-      - name: Play with a virtual controller
+      # Windows Server has no Xbox controller driver, so this runs on Windows 11.
+      - name: Build the controller test
         run: |
-          choco install vigembus -y --no-progress
-          Get-PnpDevice -PresentOnly | Where-Object { $_.InstanceId -match 'VIGEM|XUSB|VID_045E' } | Format-Table -Auto Status, Class, FriendlyName, InstanceId
-          Get-WindowsOptionalFeature -Online | Where-Object { $_.FeatureName -match 'Xbox|Media' } | Format-Table -Auto FeatureName, State
-          Get-ChildItem C:\Windows\System32\drivers\xusb*, C:\Windows\INF\xusb* -ErrorAction SilentlyContinue | Format-Table -Auto Name
-          cargo test --locked -p riffle-host --lib --features riffle-media/static a_game_sees -- --ignored --nocapture
+          $out = cargo test --locked -p riffle-host --lib --features riffle-media/static --no-run --message-format=json | ConvertFrom-Json | Where-Object executable
+          Copy-Item $out[-1].executable controller-test.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: controller-test
+          path: controller-test.exe
       - name: Open the app
         run: |
           cargo build --locked --features riffle/static
@@ -116,3 +118,16 @@ jobs:
           path: ${{ runner.temp }}\riffle-screen-*
           if-no-files-found: ignore
       - run: cargo clippy --workspace --all-targets --locked --features riffle-media/static -- -D warnings
+
+  windows-11:
+    name: Windows 11 controller
+    needs: windows
+    runs-on: windows-11-arm
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: controller-test
+      - name: Play with a virtual controller
+        run: |
+          choco install vigembus -y --no-progress
+          .\controller-test.exe a_game_sees --ignored --nocapture
