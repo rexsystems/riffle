@@ -86,7 +86,7 @@ jobs:
         run: |
           choco install vigembus -y --no-progress
           Get-PnpDevice -PresentOnly | Where-Object { $_.InstanceId -match 'VIGEM|XUSB|VID_045E' } | Format-Table -Auto Status, Class, FriendlyName, InstanceId
-          Get-WindowsOptionalFeature -Online -FeatureName '*Xbox*','*Media*' | Format-Table -Auto
+          Get-WindowsOptionalFeature -Online | Where-Object { $_.FeatureName -match 'Xbox|Media' } | Format-Table -Auto FeatureName, State
           Get-ChildItem C:\Windows\System32\drivers\xusb*, C:\Windows\INF\xusb* -ErrorAction SilentlyContinue | Format-Table -Auto Name
           cargo test --locked -p riffle-host --lib --features riffle-media/static a_game_sees -- --ignored --nocapture
       - name: Open the app
