@@ -26,9 +26,9 @@ Download Riffle from the [releases page](https://github.com/rexsystems/riffle/re
 | System | File |
 | --- | --- |
 | Windows 10 and 11 | `Riffle-…-setup.exe`, or the portable `.zip` |
-| Fedora, openSUSE | `riffle-….rpm` |
-| Ubuntu, Debian | `riffle_….deb` |
-| Other Linux | `riffle-….tar.gz` |
+| Fedora 40 or newer | `riffle-….rpm` |
+| Ubuntu 24.04, Debian 13 or newer | `riffle_….deb` |
+| Other Linux with glibc 2.39 | `riffle-….tar.gz` |
 
 1. On the gaming PC, open Riffle, go to **This computer** and turn on **Let my other computers play here**. That also makes it start with the computer.
 2. On the other computer, open Riffle. The gaming PC is already there. Press **Pair** and type the code it shows.

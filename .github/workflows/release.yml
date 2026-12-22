@@ -16,7 +16,7 @@ env:
 jobs:
   linux:
     name: Linux
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
       - name: Install system libraries
@@ -27,7 +27,7 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: ffmpeg
-          key: ffmpeg-linux-22.04-${{ hashFiles('scripts/build-ffmpeg-linux.sh') }}
+          key: ffmpeg-linux-24.04-${{ hashFiles('scripts/build-ffmpeg-linux.sh') }}
       - name: Build FFmpeg
         run: test -e ffmpeg/lib/libavcodec.a || scripts/build-ffmpeg-linux.sh ffmpeg
       - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
