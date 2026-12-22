@@ -81,6 +81,14 @@ jobs:
           $shot = New-Object System.Drawing.Bitmap $b.Width, $b.Height
           [System.Drawing.Graphics]::FromImage($shot).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
           $shot.Save("$env:RUNNER_TEMP\riffle-screen-app.png")
+          # The window's own background color has to be on the screen.
+          $hits = 0
+          for ($x = 0; $x -lt $b.Width; $x += 8) { for ($y = 0; $y -lt $b.Height; $y += 8) {
+            $c = $shot.GetPixel($x, $y)
+            if ($c.R -eq 0x14 -and $c.G -eq 0x34 -and $c.B -eq 0x3B) { $hits++ }
+          } }
+          "$hits of $([int]($b.Width * $b.Height / 64)) samples show the window"
+          if ($hits -lt 1000) { throw "The window isn't visible" }
           if ($app.HasExited) { throw "The app closed by itself with code $($app.ExitCode)" }
           Stop-Process $app
       - uses: actions/upload-artifact@v4
