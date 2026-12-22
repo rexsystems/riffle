@@ -18,10 +18,35 @@ use std::{
     time::Duration,
 };
 
-/// Sound kept ready before playing starts. Wi-Fi delivers in bursts.
+/// Sound kept ready before playing starts. Wi-Fi delivers in bursts, so this
+/// grows every time it wasn't enough.
 const TARGET_MS: usize = 30;
-/// Above this the sound would lag behind the picture: skip ahead.
-const LIMIT_MS: usize = 90;
+const MAX_TARGET_MS: usize = 80;
+/// This far above the target the sound would lag behind the picture: skip.
+const SPARE_MS: usize = 60;
+
+/// The two computers' sound cards never run at exactly the same speed. Plays a
+/// touch slower or faster so the buffer neither runs dry nor grows.
+#[derive(Default)]
+struct Pace {
+    levels: usize,
+    count: usize,
+}
+
+impl Pace {
+    /// Takes the buffer's level; every 100 ms says how many samples to add.
+    fn adjust(&mut self, level_ms: usize, target_ms: usize, rate: u32) -> Option<i32> {
+        self.levels += level_ms;
+        self.count += 1;
+        if self.count < 10 {
+            return None;
+        }
+        let level = self.levels as f32 / self.count as f32;
+        *self = Self::default();
+        let off = ((target_ms as f32 - level) / TARGET_MS as f32).clamp(-1.0, 1.0);
+        Some((off * 0.005 * rate as f32 / 10.0).round() as i32)
+    }
+}
 
 /// Interleaved samples on their way to the speakers.
 struct Buffer {
@@ -30,23 +55,24 @@ struct Buffer {
     /// Samples per millisecond, all channels.
     per_ms: usize,
     channels: usize,
+    target_ms: usize,
 }
 
 impl Buffer {
     fn new(rate: u32, channels: u16) -> Self {
-        Self { samples: VecDeque::new(), playing: false, per_ms: rate as usize * channels as usize / 1000, channels: channels as usize }
+        Self { samples: VecDeque::new(), playing: false, per_ms: rate as usize * channels as usize / 1000, channels: channels as usize, target_ms: TARGET_MS }
     }
 
     fn push(&mut self, s: &[f32]) {
         self.samples.extend(s);
-        if self.samples.len() > LIMIT_MS * self.per_ms {
-            let extra = self.samples.len() - TARGET_MS * self.per_ms;
+        if self.samples.len() > (self.target_ms + SPARE_MS) * self.per_ms {
+            let extra = self.samples.len() - self.target_ms * self.per_ms;
             self.samples.drain(..extra - extra % self.channels);
         }
     }
 
     fn pull(&mut self, out: &mut [f32]) {
-        self.playing |= self.samples.len() >= TARGET_MS * self.per_ms;
+        self.playing |= self.samples.len() >= self.target_ms * self.per_ms;
         if !self.playing {
             return out.fill(0.0);
         }
@@ -58,6 +84,7 @@ impl Buffer {
             // Ran dry: collect a cushion again instead of crackling along.
             out[n..].fill(0.0);
             self.playing = false;
+            self.target_ms = (self.target_ms + 10).min(MAX_TARGET_MS);
         }
     }
 }
@@ -115,7 +142,8 @@ fn play_on_device(packets: &mpsc::Receiver<Audio>, unpacker: &mut Unpacker) -> R
     let config = device.default_output_config()?;
     let (rate, channels) = (config.sample_rate(), config.channels());
     let buffer = Arc::new(Mutex::new(Buffer::new(rate, channels)));
-    let mut resampler = if (rate, channels) == (RATE, 2) { None } else { Some(Resampler::new((RATE, 2), (rate, channels))?) };
+    let mut resampler = Resampler::new((RATE, 2), (rate, channels))?;
+    let mut pace = Pace::default();
     let broken = Arc::new(AtomicBool::new(false));
 
     let open = |buffer_size| {
@@ -132,7 +160,7 @@ fn play_on_device(packets: &mpsc::Receiver<Audio>, unpacker: &mut Unpacker) -> R
             None,
         )
     };
-    let stream = open(BufferSize::Fixed(rate / 100)).or_else(|_| open(BufferSize::Default))?;
+    let stream = open(BufferSize::Fixed(rate / 64)).or_else(|_| open(BufferSize::Default))?;
     stream.play()?;
     log::info!("sound: {rate} Hz, {channels} channels");
     let (mut pcm, mut converted) = (vec![], vec![]);
@@ -144,15 +172,15 @@ fn play_on_device(packets: &mpsc::Receiver<Audio>, unpacker: &mut Unpacker) -> R
         };
         pcm.clear();
         unpacker.take(&p, &mut pcm);
-        let ready = match &mut resampler {
-            Some(r) => {
-                converted.clear();
-                r.run(&pcm, &mut converted);
-                &converted
-            }
-            None => &pcm,
-        };
-        buffer.lock().unwrap_or_else(|e| e.into_inner()).push(ready);
+        converted.clear();
+        resampler.run(&pcm, &mut converted);
+        let mut b = buffer.lock().unwrap_or_else(|e| e.into_inner());
+        b.push(&converted);
+        let (level, target, playing) = (b.samples.len() / b.per_ms, b.target_ms, b.playing);
+        drop(b);
+        if playing && let Some(extra) = pace.adjust(level, target, rate) {
+            resampler.stretch(extra, rate as i32 / 10);
+        }
     }
     anyhow::bail!("the device changed")
 }
@@ -185,6 +213,30 @@ mod tests {
             b.pull(&mut out);
         }
         assert!(!b.playing && out.iter().all(|s| *s == 0.0), "ran dry");
+    }
+
+    #[test]
+    fn keeps_up_with_a_faster_sound_card() {
+        // The speakers take 0.2 % more than the host sends.
+        let mut b = Buffer::new(48_000, 2);
+        let mut r = Resampler::new((RATE, 2), (48_000, 2)).unwrap();
+        let (mut pace, mut owed, mut dry) = (Pace::default(), 0.0, 0);
+        for i in 0..6000 {
+            let mut out = vec![];
+            r.run(&[0.5; CHUNK * 2], &mut out);
+            b.push(&out);
+            if b.playing && let Some(extra) = pace.adjust(b.samples.len() / b.per_ms, b.target_ms, 48_000) {
+                r.stretch(extra, 4800);
+            }
+            owed += CHUNK as f64 * 1.002;
+            let mut speaker = vec![0.0; owed as usize * 2];
+            owed -= owed.floor();
+            let was = b.playing;
+            b.pull(&mut speaker);
+            dry += (was && !b.playing) as u32;
+            assert!(i < 100 || b.samples.len() < 60 * b.per_ms);
+        }
+        assert_eq!(dry, 0);
     }
 
     #[test]

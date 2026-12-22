@@ -3503,6 +3503,7 @@ dependencies = [
  "wgpu",
  "windows",
  "winit",
+ "x11rb",
 ]
 
 [[package]]
@@ -3565,7 +3566,6 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "if-addrs",
- "log",
  "postcard",
  "rand",
  "reed-solomon-simd",

@@ -128,6 +128,16 @@ impl Resampler {
         }
     }
 
+    /// Makes the next `over` samples `extra` longer, or shorter if negative.
+    /// Up to about half a percent nobody hears.
+    pub fn stretch(&mut self, extra: i32, over: i32) {
+        // SAFETY: valid context; a failure leaves the speed as it was.
+        let r = unsafe { ff::swr_set_compensation(self.ctx, extra, over) };
+        if r < 0 {
+            log::debug!("sound speed: {}", w::message(r));
+        }
+    }
+
     pub fn run(&mut self, input: &[f32], out: &mut Vec<f32>) {
         let n = (input.len() / self.from) as i32;
         // SAFETY: `out` is grown to what FFmpeg says it needs at most, and cut
@@ -253,5 +263,19 @@ mod tests {
         }
         assert!((out.len() as i32 / 2 - 48_000).abs() < 100, "{}", out.len());
         assert!((out[10_000] - 0.25).abs() < 0.12);
+    }
+
+    #[test]
+    fn stretches() {
+        let mut r = Resampler::new((48_000, 2), (48_000, 2)).unwrap();
+        let mut out = vec![];
+        for _ in 0..10 {
+            r.stretch(240, 48_000);
+            for _ in 0..100 {
+                r.run(&[0.25; 960], &mut out);
+            }
+        }
+        let extra = out.len() as i32 / 2 - 480_000;
+        assert!((2200..2600).contains(&extra), "{extra}");
     }
 }

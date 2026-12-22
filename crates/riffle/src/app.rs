@@ -71,7 +71,30 @@ struct Playing {
     captured: bool,
     hint: Option<(String, Instant)>,
     /// Pointer motion too small to send yet.
-    rest: (f64, f64),
+    rest: Rest,
+}
+
+/// Collects fractions of a pixel until there is a whole one.
+#[derive(Default)]
+struct Rest(f64, f64);
+
+impl Rest {
+    fn add(&mut self, dx: f64, dy: f64) -> Option<InputEvent> {
+        self.0 += dx;
+        self.1 += dy;
+        let (x, y) = (self.0.trunc(), self.1.trunc());
+        self.0 -= x;
+        self.1 -= y;
+        (x != 0.0 || y != 0.0).then_some(InputEvent::Move { dx: x as i32, dy: y as i32 })
+    }
+}
+
+/// Who gets motion from the thread that reads the mouse on X11.
+#[derive(Default)]
+struct RawMouse {
+    on: Arc<AtomicBool>,
+    stream: Arc<Mutex<Weak<Stream>>>,
+    works: bool,
 }
 
 const HINT: Duration = Duration::from_secs(5);
@@ -103,6 +126,7 @@ struct App {
     key_codes: HashMap<KeyCode, Option<u16>>,
     can_decode: bool,
     repaint_at: Option<Instant>,
+    raw_mouse: RawMouse,
 }
 
 pub fn run(start: Start) -> Result<()> {
@@ -147,6 +171,7 @@ pub fn run(start: Start) -> Result<()> {
         key_codes: HashMap::new(),
         can_decode: riffle_media::decode::has_hardware(),
         repaint_at: None,
+        raw_mouse: RawMouse::default(),
     };
     app.addresses_changed();
     connect::watch(app.idle.clone(), app.addresses.clone(), app.post.clone());
@@ -180,6 +205,22 @@ impl App {
             None,
             Some(gpu.max_texture_side()),
         );
+        #[cfg(target_os = "linux")]
+        if winit::platform::x11::ActiveEventLoopExtX11::is_x11(events) {
+            let (on, stream) = (self.raw_mouse.on.clone(), self.raw_mouse.stream.clone());
+            let rest = Mutex::new(Rest::default());
+            let started = crate::raw_mouse::start(on, move |dx, dy| {
+                let event = rest.lock().unwrap_or_else(|e| e.into_inner()).add(dx, dy);
+                let stream = stream.lock().unwrap_or_else(|e| e.into_inner()).upgrade();
+                if let (Some(e), Some(s)) = (event, stream) {
+                    s.input(e);
+                }
+            });
+            match started {
+                Ok(()) => self.raw_mouse.works = true,
+                Err(e) => log::warn!("reading the mouse directly: {e:#}"),
+            }
+        }
         self.win = Some(Win { window, gpu, egui });
         Ok(())
     }
@@ -255,6 +296,7 @@ impl App {
         self.idle.store(false, Relaxed);
         let stream = Arc::new(connected.stream);
         follow_pads(Arc::downgrade(&stream));
+        *self.raw_mouse.stream.lock().unwrap_or_else(|e| e.into_inner()) = Arc::downgrade(&stream);
         let again = self.playing.is_some();
         let mut plan = c.plan;
         // Used if the connection breaks: don't open the game a second time.
@@ -266,7 +308,7 @@ impl App {
             log::warn!("the host reports no picture size");
         }
         let input = stream.info.input;
-        self.playing = Some(Playing { stream, plan, captured, hint: None, rest: (0.0, 0.0) });
+        self.playing = Some(Playing { stream, plan, captured, hint: None, rest: Rest::default() });
         let (vsync, fullscreen) = (self.store.settings.vsync, self.store.settings.fullscreen && !self.start.windowed);
         if let Some(w) = &mut self.win {
             w.gpu.set_vsync(vsync);
@@ -346,6 +388,7 @@ impl App {
             p.stream.input(InputEvent::ReleaseAll);
         }
         p.captured = on;
+        self.raw_mouse.on.store(on && mouse == Mouse::Game, Relaxed);
         let Some(w) = self.window() else { return };
         // The other computer draws the pointer.
         w.set_cursor_visible(!on);
@@ -667,17 +710,13 @@ impl ApplicationHandler<Message> for App {
 
     fn device_event(&mut self, _: &ActiveEventLoop, _: DeviceId, event: DeviceEvent) {
         let DeviceEvent::MouseMotion { delta } = event else { return };
-        if self.store.settings.mouse != Mouse::Game {
+        if self.raw_mouse.works || self.store.settings.mouse != Mouse::Game {
             return;
         }
-        let Some(p) = self.playing.as_mut().filter(|p| p.captured) else { return };
-        p.rest.0 += delta.0;
-        p.rest.1 += delta.1;
-        let (dx, dy) = (p.rest.0.trunc(), p.rest.1.trunc());
-        if dx != 0.0 || dy != 0.0 {
-            p.rest.0 -= dx;
-            p.rest.1 -= dy;
-            p.stream.input(InputEvent::Move { dx: dx as i32, dy: dy as i32 });
+        if let Some(p) = self.playing.as_mut().filter(|p| p.captured)
+            && let Some(e) = p.rest.add(delta.0, delta.1)
+        {
+            p.stream.input(e);
         }
     }
 

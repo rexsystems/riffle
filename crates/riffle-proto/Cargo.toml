@@ -10,7 +10,6 @@ repository.workspace = true
 [dependencies]
 anyhow.workspace = true
 if-addrs.workspace = true
-log.workspace = true
 postcard.workspace = true
 rand.workspace = true
 reed-solomon-simd = "3.1"

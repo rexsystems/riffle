@@ -6,6 +6,8 @@ mod connect;
 mod gpu;
 mod icon;
 mod pads;
+#[cfg(target_os = "linux")]
+mod raw_mouse;
 mod setup;
 mod store;
 mod theme;
@@ -39,8 +41,12 @@ Set RUST_LOG=debug for details.";
 fn main() {
     attach_console();
     let args: VecDeque<String> = std::env::args().skip(1).collect();
+    // Without a terminal, the log file is the only place to say it.
+    let background = args.iter().any(|a| a == "--background");
     if let Err(e) = run(args) {
-        log::error!("{e:#}");
+        if background {
+            log::error!("{e:#}");
+        }
         eprintln!("riffle: {e:#}");
         std::process::exit(1);
     }

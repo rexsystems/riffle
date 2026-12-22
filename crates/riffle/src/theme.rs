@@ -106,7 +106,7 @@ pub fn water(painter: &Painter, area: Rect, stones: &[Rect], flow: Option<f32>) 
                 let x = area.left() + c as f32 * step;
                 let mut y = y0 + ((x * 0.011 + row as f32 * 0.55).sin() + (x * 0.023 - row as f32 * 0.31).sin() * 0.5) * 2.0;
                 for s in stones {
-                    y = around(*s, x, y);
+                    y = around(*s, x, y, y0 < s.center().y);
                 }
                 pos2(x, y)
             })
@@ -128,22 +128,27 @@ pub fn water(painter: &Painter, area: Rect, stones: &[Rect], flow: Option<f32>) 
 }
 
 /// Where a stream line that comes in at height `y` is when it passes a stone:
-/// potential flow around a cylinder, stretched to the stone's shape.
-fn around(stone: Rect, x: f32, y: f32) -> f32 {
+/// potential flow around a cylinder, stretched to the stone's shape. `above`
+/// says on which side the line passes.
+fn around(stone: Rect, x: f32, y: f32, above: bool) -> f32 {
+    const REACH: f32 = 4.5;
     let half = stone.size() * vec2(0.62, 0.66);
-    let (u, v0) = ((x - stone.center().x) / half.x, (y - stone.center().y) / half.y);
-    if u.abs() > 4.0 || v0.abs() > 4.0 {
+    let side = if above { -1.0 } else { 1.0 };
+    let (u, v0) = ((x - stone.center().x) / half.x, side * (y - stone.center().y) / half.y);
+    if u.abs() > REACH || v0 > REACH {
         return y;
     }
     // Solve v (1 - 1 / (u² + v²)) = v0 for the point outside the cylinder.
-    let side = if v0 < 0.0 { -1.0 } else { 1.0 };
-    let v0 = v0.abs().max(0.02);
-    let (mut low, mut high) = ((1.0 - u * u).max(0.0).sqrt(), v0 + 1.1);
+    let start = v0.max(0.02);
+    let (mut low, mut high) = ((1.0 - u * u).max(0.0).sqrt(), start + 1.1);
     for _ in 0..14 {
         let v = (low + high) / 2.0;
-        if v * (1.0 - 1.0 / (u * u + v * v).max(1e-4)) < v0 { low = v } else { high = v }
+        if v * (1.0 - 1.0 / (u * u + v * v).max(1e-4)) < start { low = v } else { high = v }
     }
-    stone.center().y + side * high * half.y
+    // Fades out with distance, so that nothing jumps where we stop looking.
+    let far = ((u.abs().max(v0) - 1.5) / (REACH - 1.5)).clamp(0.0, 1.0);
+    let bent = stone.center().y + side * high * half.y;
+    egui::lerp(bent..=y, far * far * (3.0 - 2.0 * far))
 }
 
 /// No two stones are rounded the same way.
@@ -259,11 +264,15 @@ mod tests {
         for row in 0..40 {
             for x in 0..60 {
                 let (x, y0) = (x as f32 * 8.0, row as f32 * 9.0);
-                let y = around(stone, x, y0);
-                assert!(!stone.shrink(2.0).contains(pos2(x, y)), "{x} {y0} -> {y}");
-                assert!(y.is_finite());
+                let above = y0 < stone.center().y;
+                let y = around(stone, x, y0, above);
+                // Distance to the core of a rectangle with corners of radius 30.
+                let core = stone.shrink(30.0).distance_to_pos(pos2(x, y));
+                assert!(core > 28.0, "{x} {y0} -> {y}");
+                // No kinks: neighbouring points stay neighbours.
+                assert!((around(stone, x + 1.0, y0, above) - y).abs() < 12.0, "{x} {y0}");
             }
         }
-        assert_eq!(around(stone, 5000.0, 7.0), 7.0);
+        assert_eq!(around(stone, 5000.0, 7.0, true), 7.0);
     }
 }

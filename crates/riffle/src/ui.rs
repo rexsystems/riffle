@@ -153,7 +153,9 @@ impl Screens {
             Rect::from_min_size(at, TILE)
         };
         let nothing = count == 1;
-        let stones: Vec<Rect> = (0..count - 1).map(place).collect();
+        // The words of the empty page are a stone as well, just not a visible one.
+        let words = Rect::from_min_size(area.min + vec2(SIDE, 40.0), vec2(510.0, 236.0));
+        let stones: Vec<Rect> = if nothing { vec![words] } else { (0..count - 1).map(place).collect() };
         let flow = view.connecting.map(|c| c.2.elapsed().as_secs_f32());
         let water = ui.painter().with_clip_rect(area);
         theme::water(&water, area, &stones, flow);
@@ -189,7 +191,7 @@ impl Screens {
             });
         }
         if nothing {
-            self.nobody_there(ui, area, view.searched);
+            self.nobody_there(ui, words, view.searched);
         } else {
             let r = place(count - 1);
             let r = Rect::from_min_size(r.min + vec2(8.0, 50.0), vec2(210.0, 40.0));
@@ -213,10 +215,8 @@ impl Screens {
         });
     }
 
-    fn nobody_there(&mut self, ui: &mut Ui, area: Rect, searched: bool) {
-        let r = Rect::from_min_size(area.min + vec2(SIDE, 40.0), vec2(500.0, 300.0));
-        // A quiet place in the water for the words.
-        ui.painter().rect_filled(r.expand2(vec2(22.0, 18.0)), 30, DEEP);
+    fn nobody_there(&mut self, ui: &mut Ui, r: Rect, searched: bool) {
+        ui.painter().rect_filled(r.expand2(vec2(22.0, 14.0)), 34, DEEP);
         ui.scope_builder(UiBuilder::new().max_rect(r), |ui| {
             ui.heading(if searched { "No gaming PC on this network yet" } else { "Looking around your network" });
             ui.add_space(4.0);
@@ -262,7 +262,7 @@ impl Screens {
             let top = ui.min_rect().min;
             theme::clipped(ui, top, r.width() - 92.0, &c.name, bold(25.0), INK);
             let menu = Rect::from_min_size(pos2(r.right() - 58.0, r.top() + 16.0), vec2(34.0, 30.0));
-            ui.scope_builder(UiBuilder::new().max_rect(menu), |ui| self.more(ui, c, awake, view, actions));
+            self.more(&mut ui.new_child(UiBuilder::new().max_rect(menu)), c, awake, view, actions);
             ui.add_space(30.0);
             let state = match (working, awake, busy) {
                 (Some((_, what, _)), ..) => what,
@@ -322,7 +322,7 @@ impl Screens {
     fn pair_dialog(&mut self, ui: &mut Ui, actions: &mut Vec<Action>) {
         let Some(p) = &mut self.pair else { return };
         let mut close = false;
-        let modal = egui::Modal::new(egui::Id::unique("pair")).show(ui.ctx(), |ui| {
+        let modal = egui::Modal::new(egui::Id::unique("pair")).frame(egui::Frame::popup(ui.style()).inner_margin(24).corner_radius(14)).show(ui.ctx(), |ui| {
             ui.set_width(400.0);
             ui.heading(format!("Pair with {}", p.name));
             ui.label("On that computer, open Riffle and go to This computer. Type the code it shows.");

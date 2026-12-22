@@ -109,7 +109,7 @@ pub fn pair(address: String, code: String, post: Post) {
         };
         post(Message::Paired(run().map_err(|e| {
             let text = format!("{e:#}");
-            if text == "wrong code" { "That code isn't right. Check it on the other computer, it may have changed.".into() } else { text }
+            if text.starts_with("wrong code") { "That code isn't right. Check it on the other computer, it may have changed.".into() } else { text }
         })));
     });
 }

@@ -85,13 +85,15 @@ impl Gpu {
     pub fn draw(&mut self, window: &Window, scene: Scene) -> Result<()> {
         use wgpu::CurrentSurfaceTexture as T;
         // egui's texture changes have to be applied even if nothing is drawn.
-        let ui = scene.ui.map(|(ctx, out)| {
+        let ui = scene.ui.map(|(ctx, mut out)| {
             for (id, deltas) in &out.textures_delta.set {
                 for delta in deltas {
                     self.egui.update_texture(&self.device, &self.queue, *id, delta);
                 }
             }
-            (ctx.tessellate(out.shapes, out.pixels_per_point), out.pixels_per_point, out.textures_delta.free.clone())
+            let free = out.textures_delta.free.clone();
+            out.textures_delta.clear();
+            (ctx.tessellate(out.shapes, out.pixels_per_point), out.pixels_per_point, free)
         });
         let target = match self.surface.get_current_texture() {
             T::Success(t) => t,
