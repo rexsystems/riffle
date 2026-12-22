@@ -1,7 +1,7 @@
 //! Linux: virtual devices through uinput, which work on Wayland, X11 and in
 //! games alike. Without access to uinput, X11's XTEST does keyboard and mouse.
 
-use super::{Backend, Display, InputSupport, MouseButton, Nothing, Notches, PadState, geometry, to_pixel, to_unit};
+use super::{Backend, Display, InputSupport, MouseButton, Notches, PadState, geometry, to_pixel, to_unit};
 use anyhow::{Context, Result, ensure};
 use evdev::{
     AbsInfo, AbsoluteAxisCode as Abs, AttributeSet, BusType, EventType, InputEvent as Ev, InputId, KeyCode, RelativeAxisCode as Rel,
@@ -32,6 +32,22 @@ pub fn open(display: u32) -> Box<dyn Backend> {
 pub fn missing() -> Option<crate::local::Missing> {
     let ok = std::fs::OpenOptions::new().write(true).open("/dev/uinput").is_ok();
     (!ok).then_some(crate::local::Missing::Uinput)
+}
+
+/// Used when the system gives us no way in: the stream still runs.
+struct Nothing;
+
+impl Backend for Nothing {
+    fn support(&self) -> InputSupport {
+        InputSupport::default()
+    }
+    fn motion(&mut self, _: i32, _: i32) {}
+    fn position(&mut self, _: u16, _: u16) {}
+    fn button(&mut self, _: MouseButton, _: bool) {}
+    fn wheel(&mut self, _: i32, _: i32) {}
+    fn key(&mut self, _: u16, _: bool) {}
+    fn pad(&mut self, _: u8, _: PadState) {}
+    fn pad_gone(&mut self, _: u8) {}
 }
 
 struct Uinput {

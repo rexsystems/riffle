@@ -142,22 +142,6 @@ impl Notches {
     }
 }
 
-/// Used when the system gives us no way in: the stream still runs.
-struct Nothing;
-
-impl Backend for Nothing {
-    fn support(&self) -> InputSupport {
-        InputSupport::default()
-    }
-    fn motion(&mut self, _: i32, _: i32) {}
-    fn position(&mut self, _: u16, _: u16) {}
-    fn button(&mut self, _: MouseButton, _: bool) {}
-    fn wheel(&mut self, _: i32, _: i32) {}
-    fn key(&mut self, _: u16, _: bool) {}
-    fn pad(&mut self, _: u8, _: PadState) {}
-    fn pad_gone(&mut self, _: u8) {}
-}
-
 #[cfg(target_os = "linux")]
 #[path = "inject_linux.rs"]
 mod imp;

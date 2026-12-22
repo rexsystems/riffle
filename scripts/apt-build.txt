@@ -11,3 +11,4 @@ libswresample-dev
 libswscale-dev
 libudev-dev
 pkg-config
+xvfb
