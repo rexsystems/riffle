@@ -184,7 +184,13 @@ mod tests {
             if let Some(f) = found {
                 break f;
             }
-            assert!(start.elapsed() < Duration::from_secs(15), "no controller appeared");
+            if start.elapsed() > Duration::from_secs(15) {
+                let c = Client::connect().unwrap();
+                let mut t = Xbox360Wired::new(c, TargetId::XBOX360_WIRED);
+                let steps = (t.plugin(), t.wait_ready(), t.get_user_index());
+                let xinput: Vec<_> = (0..4).map(|p| state(p).map(|s| s.Gamepad.wButtons.0)).collect();
+                panic!("no controller appeared: {steps:?}, XInput sees {xinput:?}");
+            }
             std::thread::sleep(Duration::from_millis(50));
         };
         let g = seen.Gamepad;

@@ -4,6 +4,7 @@
 
 - Alt+Tab, the Windows key, Alt+F4 and other shortcuts now reach the gaming PC while you play, on Windows, X11 and Wayland. Ctrl+Alt+Shift+Z gives them back to the computer in front of you, and a switch in the settings turns this off
 - Controllers rumble
+- The D-pad of Xbox controllers works when you play from Linux
 - `riffle play ADDRESS` finds a gaming PC again after it was reinstalled and paired anew
 
 Works with 0.1.0 on the other computer. Rumble needs 0.2.0 on both.

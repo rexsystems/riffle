@@ -46,8 +46,19 @@ impl Pads {
             let v = g.button_data(b).map_or(0.0, |d| d.value()).max(g.axis_data(a).map_or(0.0, |d| d.value()));
             (v.clamp(0.0, 1.0) * 255.0) as u8
         };
+        let mut buttons = BUTTONS.iter().filter(|(b, _)| g.is_pressed(*b)).fold(0, |all, (_, bit)| all | bit);
+        // Many controllers, Xbox ones on Linux among them, report the D-pad as
+        // two axes instead of four buttons.
+        let hat = |a| g.axis_data(a).map_or(0.0, |d| d.value());
+        for (axis, low, high) in [(Axis::DPadX, pad::LEFT, pad::RIGHT), (Axis::DPadY, pad::DOWN, pad::UP)] {
+            if hat(axis) < -0.5 {
+                buttons |= low;
+            } else if hat(axis) > 0.5 {
+                buttons |= high;
+            }
+        }
         PadState {
-            buttons: BUTTONS.iter().filter(|(b, _)| g.is_pressed(*b)).fold(0, |all, (_, bit)| all | bit),
+            buttons,
             lx: stick(Axis::LeftStickX),
             ly: stick(Axis::LeftStickY),
             rx: stick(Axis::RightStickX),
@@ -172,16 +183,21 @@ mod tests {
         std::thread::sleep(Duration::from_millis(800));
         let mut pads = Pads::new();
         let sent = PadState { buttons: pad::A | pad::Y | pad::LEFT, lx: 20_000, ly: -20_000, lt: 255, ..Default::default() };
-        s.input(InputEvent::Pad { index: 0, state: sent });
         let mut seen = PadState::default();
-        wait("the buttons never arrived", &mut || {
-            pads.poll(|e| {
-                if let InputEvent::Pad { state, .. } = e {
-                    seen = state;
-                }
-            });
-            seen.buttons == sent.buttons && seen.lt == 255
-        });
+        for sent in [sent, PadState { buttons: pad::B | pad::RIGHT | pad::UP | pad::GUIDE, ..sent }, PadState { buttons: pad::DOWN, ..sent }] {
+            s.input(InputEvent::Pad { index: 0, state: sent });
+            let start = Instant::now();
+            while seen.buttons != sent.buttons || seen.lt < 250 {
+                pads.poll(|e| {
+                    if let InputEvent::Pad { state, .. } = e {
+                        println!("{state:?}");
+                        seen = state;
+                    }
+                });
+                assert!(start.elapsed() < Duration::from_secs(6), "{seen:?} instead of {sent:?}");
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        }
         assert!((seen.lx - sent.lx).abs() < 300 && (seen.ly - sent.ly).abs() < 300, "{seen:?}");
 
         let slot = pads.slots.iter().position(Option::is_some).unwrap() as u8;

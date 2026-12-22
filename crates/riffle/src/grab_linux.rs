@@ -6,7 +6,7 @@ use winit::{
 };
 
 pub enum Grab {
-    X11(X11),
+    X11(Box<X11>),
     Wayland(Box<wayland::Inhibit>),
 }
 
@@ -17,7 +17,7 @@ impl Grab {
             (RawDisplayHandle::Xlib(d), RawWindowHandle::Xlib(w)) => {
                 let xlib = x11_dl::xlib::Xlib::open()?;
                 let display = d.display.context("no X11 connection")?.as_ptr().cast();
-                Ok(Self::X11(X11 { xlib, display, window: w.window, on: false }))
+                Ok(Self::X11(Box::new(X11 { xlib, display, window: w.window, on: false })))
             }
             (RawDisplayHandle::Wayland(d), RawWindowHandle::Wayland(w)) => {
                 // SAFETY: both pointers belong to the window, which outlives us.
