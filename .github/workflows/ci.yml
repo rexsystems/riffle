@@ -33,6 +33,15 @@ jobs:
         with:
           cache-on-failure: true
       - run: cargo test --workspace --locked
+      - name: Play with a virtual controller
+        run: |
+          sudo apt-get install -y "linux-modules-extra-$(uname -r)" || true
+          sudo modprobe uinput
+          echo 'KERNEL=="event*", SUBSYSTEM=="input", MODE="0666"' | sudo tee /etc/udev/rules.d/99-test.rules
+          sudo udevadm control --reload
+          sudo chmod 666 /dev/uinput
+          cargo test --locked -p riffle-host --lib -- --ignored --nocapture
+          cargo test --locked -p riffle --bin riffle -- --ignored --nocapture
       - name: Stream a virtual screen
         run: xvfb-run -s "-screen 0 1920x1080x24" cargo test -p riffle-client --test real_screen --locked -- --ignored --nocapture
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
@@ -71,6 +80,12 @@ jobs:
         env:
           TEMP: ${{ runner.temp }}
           TMP: ${{ runner.temp }}
+      - name: Press Alt+Tab and the Windows key
+        run: cargo test --locked -p riffle --bin riffle --features static takes_the_right_keys -- --ignored --nocapture
+      - name: Play with a virtual controller
+        run: |
+          choco install vigembus -y --no-progress
+          cargo test --locked -p riffle-host --lib --features riffle-media/static a_game_sees -- --ignored --nocapture
       - name: Open the app
         run: |
           cargo build --locked --features riffle/static

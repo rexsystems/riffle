@@ -4,7 +4,7 @@ use crate::sound;
 use anyhow::{Context, Result};
 use riffle_media::{Decoder, Frame};
 use riffle_proto::{
-    input::{InputEvent, InputSender},
+    input::{InputEvent, InputSender, MAX_PADS},
     msg::{ClientMsg, HostMsg, Started},
     packet::{Audio, Down, Kind, MAX_DATAGRAM, Opener, Sealer, Up, decode},
     secure::{Receiver, Sender},
@@ -29,6 +29,8 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 const GONE: Duration = Duration::from_secs(4);
 /// Encoded frames waiting for the decoder before we give up and start fresh.
 const MAX_WAITING: usize = 10;
+/// The host repeats a rumble every 100 ms while it lasts.
+const RUMBLE_STALE: Duration = Duration::from_millis(400);
 
 /// A decoded picture, ready to be shown.
 pub struct Picture {
@@ -98,6 +100,8 @@ struct Shared {
     picture: Mutex<Option<Picture>>,
     tally: Mutex<Tally>,
     stats: Mutex<Stats>,
+    /// Motor strengths per controller, and when the host last said so.
+    rumble: Mutex<[Option<(u8, u8, Instant)>; MAX_PADS as usize]>,
     heard: Mutex<Instant>,
     start: Instant,
     stop: AtomicBool,
@@ -140,6 +144,7 @@ impl Stream {
             picture: Mutex::new(None),
             tally: Mutex::default(),
             stats: Mutex::default(),
+            rumble: Mutex::default(),
             heard: Mutex::new(Instant::now()),
             start: Instant::now(),
             stop: AtomicBool::new(false),
@@ -169,6 +174,15 @@ impl Stream {
 
     pub fn stats(&self) -> Stats {
         *lock(&self.shared.stats)
+    }
+
+    /// How strongly the heavy and the light motor of a controller should run.
+    pub fn rumble(&self, pad: u8) -> (u8, u8) {
+        let all = lock(&self.shared.rumble);
+        match all.get(pad as usize).copied().flatten() {
+            Some((strong, weak, at)) if at.elapsed() < RUMBLE_STALE => (strong, weak),
+            _ => (0, 0),
+        }
     }
 
     /// Sends right away, on the calling thread.
@@ -247,6 +261,12 @@ impl Shared {
                         lock(&self.input).ack(next);
                         self.send_input();
                     }
+                    Ok(Down::Rumble { pad, strong, weak }) => {
+                        if let Some(r) = lock(&self.rumble).get_mut(pad as usize) {
+                            *r = Some((strong, weak, now));
+                        }
+                    }
+                    // Newer hosts may say things we don't know.
                     Err(_) => {}
                 },
                 Kind::ToHost => {}

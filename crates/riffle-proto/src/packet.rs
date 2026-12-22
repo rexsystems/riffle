@@ -56,6 +56,9 @@ pub enum Down {
     Pong { time_us: u64 },
     /// Every input event before `next` has been applied.
     InputAck { next: u64 },
+    /// Motor strengths of a controller. Repeated while it rumbles, so a lost
+    /// packet neither misses a rumble nor makes one go on forever.
+    Rumble { pad: u8, strong: u8, weak: u8 },
 }
 
 /// Audio packets repeat the previous chunk, so one lost packet is silent.

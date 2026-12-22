@@ -3,6 +3,7 @@
 use crate::{
     connect::{self, Connected, Plan, Post},
     gpu::{Gpu, Scene},
+    grab::Grab,
     pads::Pads,
     store::{Computer, Mouse, Store},
     theme,
@@ -45,6 +46,8 @@ pub enum Message {
     Found(Vec<Found>),
     This(ThisComputer),
     Say(String),
+    /// A key that this computer would have kept for itself.
+    SystemKey(u16, bool),
 }
 
 /// What to do right after opening.
@@ -104,6 +107,7 @@ struct Win {
     window: Arc<Window>,
     gpu: Gpu,
     egui: egui_winit::State,
+    grab: Grab,
 }
 
 struct App {
@@ -221,7 +225,9 @@ impl App {
                 Err(e) => log::warn!("reading the mouse directly: {e:#}"),
             }
         }
-        self.win = Some(Win { window, gpu, egui });
+        let post = self.post.clone();
+        let grab = Grab::new(&window, Box::new(move |hid, down| post(Message::SystemKey(hid, down))));
+        self.win = Some(Win { window, gpu, egui, grab });
         Ok(())
     }
 
@@ -389,6 +395,9 @@ impl App {
         }
         p.captured = on;
         self.raw_mouse.on.store(on && mouse == Mouse::Game, Relaxed);
+        if let Some(w) = &mut self.win {
+            w.grab.set(on && self.store.settings.system_keys);
+        }
         let Some(w) = self.window() else { return };
         // The other computer draws the pointer.
         w.set_cursor_visible(!on);
@@ -631,6 +640,7 @@ fn follow_pads(stream: Weak<Stream>) {
         let mut pads = Pads::new();
         while let Some(s) = stream.upgrade() {
             pads.poll(|e| s.input(e));
+            pads.shake(|pad| s.rumble(pad));
             drop(s);
             thread::sleep(Duration::from_millis(2));
         }
@@ -744,6 +754,8 @@ impl ApplicationHandler<Message> for App {
             }
             Message::This(t) => self.this = t,
             Message::Say(s) => self.screens.say(s),
+            // Nothing to draw, and no time to lose.
+            Message::SystemKey(hid, down) => return self.send(InputEvent::Key { hid, down }),
         }
         self.redraw();
     }

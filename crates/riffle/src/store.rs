@@ -63,6 +63,8 @@ pub struct Settings {
     pub audio: bool,
     pub fullscreen: bool,
     pub mouse: Mouse,
+    /// Alt+Tab, the Windows key and the like go to the other computer.
+    pub system_keys: bool,
     pub stats: bool,
 }
 
@@ -78,6 +80,7 @@ impl Default for Settings {
             audio: true,
             fullscreen: true,
             mouse: Mouse::Game,
+            system_keys: true,
             stats: false,
         }
     }
@@ -168,9 +171,10 @@ impl Store {
         self.computers.iter_mut().find(|c| c.key.id() == id)
     }
 
-    /// Finds a computer by what a person would type: name, id or address.
+    /// Finds a computer by what a person would type: name, id or address. The
+    /// newest pairing wins, since a reinstalled computer has a new key.
     pub fn find(&self, text: &str) -> Option<&Computer> {
-        self.computers.iter().find(|c| {
+        self.computers.iter().rev().find(|c| {
             c.name.eq_ignore_ascii_case(text) || c.key.id() == text || c.address == text || c.address.split(':').next() == Some(text)
         })
     }
@@ -205,6 +209,24 @@ mod tests {
         let r = Settings { resolution: Resolution::Host, ..Default::default() }.request((2560, 1440), true, Some(1));
         assert_eq!((r.width, r.height, r.app), (0, 0, Some(1)));
         assert!(r.bitrate_kbps > 60_000);
+    }
+
+    #[test]
+    fn a_reinstalled_computer_is_found() {
+        let c = |n| Computer {
+            name: "PC".into(),
+            key: PublicKey([n; 32]),
+            address: "10.0.0.2:48710".into(),
+            macs: vec![],
+            connect_on_start: false,
+            apps: vec![],
+        };
+        let mut s = Store::default();
+        s.add(c(1));
+        s.add(c(2));
+        for text in ["pc", "10.0.0.2", "10.0.0.2:48710"] {
+            assert_eq!(s.find(text).unwrap().key, PublicKey([2; 32]));
+        }
     }
 
     #[test]

@@ -1,15 +1,17 @@
 //! Windows: SendInput for keyboard and mouse, ViGEmBus for controllers.
 
 use super::{Backend, Display, InputSupport, MouseButton, PadState, geometry, to_pixel, to_unit};
+use crate::rumble::Motors;
 use riffle_proto::keys;
 use std::{
     collections::HashMap,
+    sync::Arc,
     time::{Duration, Instant},
 };
 use vigem_client::{Client, TargetId, XButtons, XGamepad, Xbox360Wired};
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 
-pub fn open(display: u32) -> Box<dyn Backend> {
+pub fn open(display: u32, motors: Arc<Motors>) -> Box<dyn Backend> {
     // Coordinates only make sense in real pixels, whatever the display scale is.
     // SAFETY: no pointers involved.
     unsafe {
@@ -19,7 +21,7 @@ pub fn open(display: u32) -> Box<dyn Backend> {
     if !vigem {
         log::info!("ViGEmBus isn't installed: no controllers");
     }
-    Box::new(SendInputs { vigem, pads: HashMap::new(), screens: geometry(display) })
+    Box::new(SendInputs { vigem, pads: HashMap::new(), motors, screens: geometry(display) })
 }
 
 pub fn missing() -> Option<crate::local::Missing> {
@@ -30,6 +32,7 @@ struct SendInputs {
     vigem: bool,
     /// `None` after a failure, with the time of the last try.
     pads: HashMap<u8, Result<Xbox360Wired<Client>, Instant>>,
+    motors: Arc<Motors>,
     screens: Option<(Display, Display)>,
 }
 
@@ -121,6 +124,9 @@ impl Backend for SendInputs {
                 let mut t = Xbox360Wired::new(c, TargetId::XBOX360_WIRED);
                 t.plugin()?;
                 t.wait_ready()?;
+                let motors = self.motors.clone();
+                // The thread ends when the controller is unplugged.
+                t.request_notification()?.spawn_thread(move |_, n| motors.set(index, n.large_motor, n.small_motor));
                 Ok(t)
             });
             self.pads.insert(index, plugged.map_err(|e| {
@@ -147,5 +153,55 @@ impl Backend for SendInputs {
 
     fn pad_gone(&mut self, index: u8) {
         self.pads.remove(&index);
+        self.motors.set(index, 0, 0);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use riffle_proto::input::pad;
+    use windows::Win32::UI::Input::XboxController::{XINPUT_STATE, XINPUT_VIBRATION, XInputGetState, XInputSetState};
+
+    fn state(player: u32) -> Option<XINPUT_STATE> {
+        let mut s = XINPUT_STATE::default();
+        // SAFETY: a valid place for the answer.
+        (unsafe { XInputGetState(player, &mut s) } == 0).then_some(s)
+    }
+
+    /// Uses the controller the way a game does, through XInput.
+    #[test]
+    #[ignore = "needs the ViGEmBus driver"]
+    fn a_game_sees_and_shakes_the_controller() {
+        let motors = Arc::new(Motors::default());
+        let mut host = open(0, motors.clone());
+        assert!(host.support().controllers, "ViGEmBus isn't running");
+        let sent = PadState { buttons: pad::A | pad::UP, lx: -32_768, rt: 200, ..Default::default() };
+        let start = Instant::now();
+        let (player, seen) = loop {
+            host.pad(0, sent);
+            let found = (0..4).find_map(|p| state(p).filter(|s| s.Gamepad.wButtons.0 != 0).map(|s| (p, s)));
+            if let Some(f) = found {
+                break f;
+            }
+            assert!(start.elapsed() < Duration::from_secs(15), "no controller appeared");
+            std::thread::sleep(Duration::from_millis(50));
+        };
+        let g = seen.Gamepad;
+        assert_eq!((g.wButtons.0, g.sThumbLX, g.bRightTrigger), (pad::A | pad::UP, -32_768, 200));
+
+        let shake = |strong, weak| {
+            // SAFETY: a valid structure.
+            unsafe { XInputSetState(player, &XINPUT_VIBRATION { wLeftMotorSpeed: strong, wRightMotorSpeed: weak }) };
+        };
+        for (strong, weak) in [(0xFFFF, 0x8000), (0, 0)] {
+            shake(strong, weak);
+            let want = ((strong >> 8) as u8, (weak >> 8) as u8);
+            let start = Instant::now();
+            while motors.get(0) != want {
+                assert!(start.elapsed() < Duration::from_secs(3), "{:?} instead of {want:?}", motors.get(0));
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        }
     }
 }

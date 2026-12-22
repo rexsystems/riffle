@@ -4,6 +4,7 @@ pub mod autostart;
 pub mod config;
 mod inject;
 pub mod local;
+mod rumble;
 mod server;
 mod session;
 mod system;

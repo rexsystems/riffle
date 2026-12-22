@@ -5,7 +5,11 @@ use riffle_proto::{
     input::{InputEvent, MAX_PADS, MouseButton, PadState},
     msg::InputSupport,
 };
-use std::collections::{BTreeSet, HashSet};
+use crate::rumble::Motors;
+use std::{
+    collections::{BTreeSet, HashSet},
+    sync::Arc,
+};
 
 /// The part that differs between operating systems.
 trait Backend: Send {
@@ -28,8 +32,9 @@ pub struct Injector {
 }
 
 impl Injector {
-    pub fn new(display: u32) -> Self {
-        Self::with(imp::open(display))
+    /// Games' rumble ends up in `motors`.
+    pub fn new(display: u32, motors: Arc<Motors>) -> Self {
+        Self::with(imp::open(display, motors))
     }
 
     fn with(backend: Box<dyn Backend>) -> Self {

@@ -1,11 +1,11 @@
 //! One running stream: capture, encoding, sound, input and the UDP packets that
 //! carry them.
 
-use crate::{config::Paired, inject::Injector, system::Awake};
+use crate::{config::Paired, inject::Injector, rumble::Motors, system::Awake};
 use anyhow::Result;
 use riffle_media::{Pipeline, audio, capture};
 use riffle_proto::{
-    input::InputReceiver,
+    input::{InputReceiver, MAX_PADS},
     msg::{ErrorCode, HostMsg, Key, Started, StreamRequest},
     packet::{Audio, Down, Kind, MAX_DATAGRAM, Opener, Sealer, Up},
     secure::Sender,
@@ -27,6 +27,9 @@ const GONE: Duration = Duration::from_secs(8);
 /// How long to keep trying after the screen went away, e.g. during a
 /// resolution change, a UAC prompt or a driver restart.
 const PATIENCE: Duration = Duration::from_secs(30);
+
+/// Pause between repeated rumble messages; clients stop after a few without.
+const RUMBLE_AGAIN: Duration = Duration::from_millis(100);
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
@@ -110,7 +113,8 @@ impl Session {
     pub fn start(s: Setup) -> Result<Arc<Self>> {
         let awake = Awake::new();
         let pipeline = Pipeline::open(&s.options, &s.request)?;
-        let injector = Injector::new(s.options.display);
+        let motors = Arc::new(Motors::default());
+        let injector = Injector::new(s.options.display, motors.clone());
         let (width, height) = pipeline.size();
         let started = Started {
             session: rand::random(),
@@ -151,6 +155,10 @@ impl Session {
             v.stop();
             drop(awake);
         })?;
+        if me.started.input.controllers {
+            let r = me.clone();
+            thread::Builder::new().name("rumble-out".into()).spawn(move || r.rumble(&motors))?;
+        }
         if with_audio {
             let a = me.clone();
             thread::Builder::new().name("audio".into()).spawn(move || a.audio())?;
@@ -318,6 +326,26 @@ impl Session {
         drop(tx);
         if let Ok(t) = sender {
             let _ = t.join();
+        }
+    }
+
+    /// Tells the client how its controllers should shake.
+    fn rumble(&self, motors: &Motors) {
+        // What was sent, how often in a row, and when.
+        let mut sent = [((0, 0), 3u8, Instant::now()); MAX_PADS as usize];
+        while !self.is_over() {
+            for (pad, (last, times, at)) in sent.iter_mut().enumerate() {
+                let now = motors.get(pad as u8);
+                if now != *last {
+                    (*last, *times) = (now, 0);
+                } else if at.elapsed() < RUMBLE_AGAIN || (now == (0, 0) && *times >= 3) {
+                    continue;
+                }
+                *times = times.saturating_add(1);
+                *at = Instant::now();
+                self.reply(&Down::Rumble { pad: pad as u8, strong: now.0, weak: now.1 });
+            }
+            thread::sleep(Duration::from_millis(4));
         }
     }
 

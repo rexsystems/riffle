@@ -41,7 +41,8 @@ Download Riffle from the [releases page](https://github.com/rexsystems/riffle/re
 - **Survives bad Wi-Fi.** Every frame carries spare packets, more of them when packets get lost. With 2% of all packets lost, our test still shows 239 of 240 frames.
 - **Starts with the PC**, in the background, without a window or admin rights.
 - **Wakes the PC.** Pressing Play on a sleeping computer sends Wake-on-LAN, waits until it is up and connects. You can put it back to sleep from the couch, too.
-- **Controllers**, up to four, as Xbox 360 controllers on the gaming PC.
+- **Controllers** with rumble, up to four, as Xbox 360 controllers on the gaming PC.
+- **Alt+Tab and the Windows key** work on the gaming PC while you play.
 - **Wayland and X11.** On Wayland your desktop asks once which screen to share, and Riffle remembers the answer.
 - **Reconnects by itself** when the network or the gaming PC goes away for a moment.
 - **Private.** Everything is encrypted, only paired computers get in, there is no account and no server.
@@ -65,7 +66,7 @@ Press each together with <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Shift</kbd>. They a
 - **Starting with the PC** means when you sign in. To wake a PC and play without walking over, let it sign in automatically, or put it to sleep instead of shutting it down.
 - **Wake-on-LAN** has to be on in the gaming PC's BIOS and usually needs a network cable.
 - **Windows shows no input in programs run as administrator** unless Riffle runs as administrator as well, and the lock screen and UAC prompts can't be streamed.
-- **Alt+Tab and the Windows key** stay with the computer in front of you.
+- **Ctrl+Alt+Del** always stays with the computer in front of you. Other shortcuts do so after <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>Z</kbd>, or if you turn off **Send Alt+Tab and the Windows key** in the settings. A few Wayland desktops keep some for themselves.
 - **Firewall:** the host uses port 48710, TCP and UDP. The Windows installer opens it for private networks. On Fedora: `sudo firewall-cmd --add-port=48710/tcp --add-port=48710/udp --permanent && sudo firewall-cmd --reload`.
 - **Outside your home** Riffle works through a VPN such as Tailscale or WireGuard: use **Add by address**.
 

@@ -600,6 +600,8 @@ fn behavior(ui: &mut Ui, s: &mut Settings, this: &ThisComputer, actions: &mut Ve
         s.mouse = if desktop { Mouse::Desktop } else { Mouse::Game };
     }
     ui.add_space(4.0);
+    theme::switch(ui, &mut s.system_keys, "Send Alt+Tab and the Windows key", "They act on the other computer while it has your keyboard.");
+    ui.add_space(4.0);
     theme::switch(ui, &mut s.stats, "Show numbers", "Frame rate, delay and data rate in a corner.");
     ui.add_space(16.0);
     ui.label(RichText::new("This app").font(bold(24.0)));

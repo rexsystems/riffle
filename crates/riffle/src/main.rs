@@ -4,6 +4,7 @@
 mod app;
 mod connect;
 mod gpu;
+mod grab;
 mod icon;
 mod pads;
 #[cfg(target_os = "linux")]
