@@ -1,11 +1,17 @@
 name: Release
 
-# Push a tag such as v0.2.0 to build and publish everything. Started by hand it
-# only builds, and keeps the files as artifacts of the run.
+# Two ways to publish the version in Cargo.toml: push its tag, such as v0.2.0,
+# or start this by hand with "Publish" ticked. Without the tick it only builds
+# and keeps the files with the run.
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish it as a release
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -72,7 +78,7 @@ jobs:
 
   publish:
     name: Publish
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.publish
     needs: [linux, windows]
     runs-on: ubuntu-latest
     permissions:
@@ -85,8 +91,12 @@ jobs:
           merge-multiple: true
       - name: Publish
         run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "The tag is $GITHUB_REF_NAME, but Cargo.toml says $version"; exit 1
+          fi
           (cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS)
-          scripts/release-notes.sh "${GITHUB_REF_NAME#v}" > notes.md
-          gh release create "$GITHUB_REF_NAME" dist/* --title "Riffle ${GITHUB_REF_NAME#v}" --notes-file notes.md
+          scripts/release-notes.sh "$version" > notes.md
+          gh release create "v$version" dist/* --target "$GITHUB_SHA" --title "Riffle $version" --notes-file notes.md
         env:
           GH_TOKEN: ${{ github.token }}
